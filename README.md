@@ -265,12 +265,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File neon-show.ps1 -Test -Frames 
 | `run.cmd` / `run2.cmd` | 第一 / 第二部启动器，双击即用 |
 | `play.cmd` | 小游戏启动器 |
 | `preview.txt` | 7 个背景场景 + 17 章画面的纯文本预览（不想运行也可以先看看长什么样） |
-| `neon-terminal-show.mp4` | 第一部的成片（1100×640，带配乐，约 7 分 20 秒） |
-| `neon-terminal-show-2.mp4` | 第二部的成片（约 5 分 51 秒） |
+| `neon-terminal-show.mp4` | 第一部的成片（1100×640，带配乐，约 7 分 20 秒） (大于25MB无法上传,所以没有)|
+| `neon-terminal-show-2.mp4` | 第二部的成片（约 5 分 51 秒）(大于25MB无法上传,所以没有) |
 | `export-video.cmd` / `export-video2.cmd` | 双击重新渲染第一 / 第二部 |
 | `screenshot.png` / `screenshot-finale.png` / `screenshot-ending.png` | 第一部的成片截图（第七章、终章作者登场、结尾未完待续） |
 | `screenshot-game.png` / `screenshot-gameover.png` | 小游戏截图（对局中、结算卡） |
-| `tools\ffmpeg.exe` | 导出视频用的 ffmpeg（只在 `-Export` 时用到，运行/播放不需要） |
+| `tools\ffmpeg.exe` | 导出视频用的 ffmpeg（只在 `-Export` 时用到，运行/播放不需要）(大于25MB无法上传,所以没有) |
 | `game2d.txt` | 2D 冒险游戏的剧情与界面文案（UTF-8，`@key` 分块） |
 | `play2d.cmd` | 2D 冒险游戏启动器 |
 | `screenshot-2d.png` / `screenshot-2d-win.png` | 2D 游戏截图（对话中、通关卡） |
