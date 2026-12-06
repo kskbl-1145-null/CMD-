@@ -1,0 +1,576 @@
+    // ---------------- 2D adventure game ----------------
+
+    private const int M2W = 52;
+    private const int M2H = 14;
+    private static readonly char[] g2Map = new char[M2W * M2H];
+    private static int g2Room;
+    private static int g2Px;
+    private static int g2Py;
+    private static int g2Hp;
+    private static int g2Steps;
+    private static bool g2Taskkill;
+    private static bool g2Camera;
+    private static bool g2Teacher;
+    private static bool g2Principal;
+    private static bool g2Quantum;
+    private static bool g2Win;
+    private static bool g2Lose;
+    private static bool g2EndPending;
+    private static string g2Obj = "";
+    private static string[] g2Dlg;
+    private static int g2DlgI;
+    private static bool g2DlgOpen;
+    private static double g2Patrol = 26.0;
+    private static double g2PatrolDir = 1.0;
+    private static string[] g2Keys = new string[0];
+    private static string[][] g2Blocks = new string[0][];
+    private static readonly bool[] g2Taken = new bool[4];
+    private static int g2AutoTick;
+    private static readonly Random g2Rnd = new Random(202705);
+
+    private static void G2Parse(string[] raw)
+    {
+        if (raw == null) return;
+        List<string> keys = new List<string>();
+        List<string[]> blocks = new List<string[]>();
+        List<string> cur = null;
+        for (int i = 0; i < raw.Length; i++)
+        {
+            string s = raw[i];
+            if (s == null) continue;
+            s = s.TrimEnd('\r');
+            if (s.Length > 0 && s[0] == '@')
+            {
+                if (cur != null) blocks.Add(cur.ToArray());
+                keys.Add(s.Substring(1).Trim());
+                cur = new List<string>();
+            }
+            else if (cur != null && s.Trim().Length > 0)
+            {
+                cur.Add(s.Trim());
+            }
+        }
+        if (cur != null) blocks.Add(cur.ToArray());
+        g2Keys = keys.ToArray();
+        g2Blocks = blocks.ToArray();
+    }
+
+    private static string[] G2B(string key)
+    {
+        for (int i = 0; i < g2Keys.Length; i++) if (g2Keys[i] == key) return g2Blocks[i];
+        return null;
+    }
+
+    private static string G2T(string key)
+    {
+        string[] b = G2B(key);
+        if (b == null || b.Length == 0) return key;
+        return b[0];
+    }
+
+    private static void G2Set(int x, int y, char c)
+    {
+        if (x < 0 || x >= M2W || y < 0 || y >= M2H) return;
+        g2Map[y * M2W + x] = c;
+    }
+
+    private static char G2At(int x, int y)
+    {
+        if (x < 0 || x >= M2W || y < 0 || y >= M2H) return '#';
+        return g2Map[y * M2W + x];
+    }
+
+    private static int G2FragCount()
+    {
+        int n = 0;
+        for (int i = 0; i < 4; i++) if (g2Taken[i]) n++;
+        return n;
+    }
+
+    private static void G2Load(int room)
+    {
+        g2Room = room;
+        for (int i = 0; i < M2W * M2H; i++) g2Map[i] = '.';
+        for (int x = 0; x < M2W; x++) { G2Set(x, 0, '#'); G2Set(x, M2H - 1, '#'); }
+        for (int y = 0; y < M2H; y++) { G2Set(0, y, '#'); G2Set(M2W - 1, y, '#'); }
+        g2Px = 4;
+        g2Py = 11;
+        switch (room)
+        {
+            case 0:
+                for (int x = 6; x <= 20; x++) G2Set(x, 3, '#');
+                for (int x = 6; x <= 12; x++) G2Set(x, 9, '#');
+                G2Set(13, 4, 'T');
+                G2Set(28, 8, 'S');
+                G2Set(47, 11, 'E');
+                break;
+            case 1:
+                for (int y = 2; y <= 11; y++) { G2Set(14, y, '#'); G2Set(27, y, '#'); G2Set(40, y, '#'); }
+                G2Set(14, 6, '.');
+                G2Set(27, 6, '.');
+                G2Set(40, 6, '.');
+                G2Set(26, 3, 'C');
+                G2Set(47, 6, 'E');
+                break;
+            case 2:
+                for (int x = 8; x <= 16; x++) { G2Set(x, 4, '='); G2Set(x, 9, '='); }
+                G2Set(30, 6, 'L');
+                G2Set(47, 6, 'E');
+                break;
+            case 3:
+                for (int x = 10; x <= 20; x++) G2Set(x, 10, '=');
+                G2Set(30, 5, 'P');
+                G2Set(47, 6, 'E');
+                break;
+            case 4:
+                for (int x = 20; x <= 26; x++) G2Set(x, 8, '#');
+                G2Set(23, 5, 'Q');
+                G2Set(47, 6, 'E');
+                break;
+            case 5:
+                if (!g2Taken[0]) G2Set(10, 3, '1');
+                if (!g2Taken[1]) G2Set(38, 3, '2');
+                if (!g2Taken[2]) G2Set(10, 9, '3');
+                if (!g2Taken[3]) G2Set(38, 9, '4');
+                G2Set(47, 6, 'E');
+                break;
+            case 6:
+                G2Set(26, 6, 'E');
+                break;
+        }
+        g2Obj = G2T("obj" + room);
+    }
+
+    private static bool G2DoorOpen()
+    {
+        switch (g2Room)
+        {
+            case 0: return true;
+            case 1: return g2Camera;
+            case 2: return g2Teacher;
+            case 3: return g2Principal;
+            case 4: return g2Quantum;
+            case 5: return G2FragCount() >= 4;
+            case 6: return true;
+        }
+        return false;
+    }
+
+    private static void G2Open(string key)
+    {
+        string[] b = G2B(key);
+        if (b == null || b.Length == 0) return;
+        g2Dlg = b;
+        g2DlgI = 0;
+        g2DlgOpen = true;
+    }
+
+    private static void G2SayOne(string line)
+    {
+        g2Dlg = new string[] { line };
+        g2DlgI = 0;
+        g2DlgOpen = true;
+    }
+
+    private static void G2NextLine()
+    {
+        g2DlgI++;
+        if (g2Dlg == null || g2DlgI >= g2Dlg.Length)
+        {
+            g2DlgOpen = false;
+            g2Dlg = null;
+            if (g2EndPending) { g2EndPending = false; g2Win = true; }
+        }
+    }
+
+    private static void G2EnterDoor()
+    {
+        if (!G2DoorOpen())
+        {
+            G2SayOne(G2T("lock"));
+            return;
+        }
+        if (g2Room == 3)
+        {
+            G2Load(4);
+            G2Open("txt_act2");
+            return;
+        }
+        if (g2Room == 6)
+        {
+            G2Open("txt_end");
+            g2EndPending = true;
+            return;
+        }
+        G2Load(g2Room + 1);
+    }
+
+    private static void G2Interact()
+    {
+        int[] dx = { 0, 1, 0, -1 };
+        int[] dy = { -1, 0, 1, 0 };
+        for (int d = 0; d < 4; d++)
+        {
+            char c = G2At(g2Px + dx[d], g2Py + dy[d]);
+            if (c == 'T' && g2Room == 0)
+            {
+                if (!g2Taskkill) { g2Taskkill = true; G2Open("txt_taskkill"); }
+                else G2SayOne(G2T("again"));
+                return;
+            }
+            if (c == 'C' && g2Room == 1)
+            {
+                if (!g2Taskkill) G2Open("txt_cam_locked");
+                else { g2Camera = true; G2Open("txt_cam_ok"); }
+                return;
+            }
+            if (c == 'L' && g2Room == 2)
+            {
+                g2Teacher = true;
+                G2Open("txt_teacher");
+                return;
+            }
+            if (c == 'P' && g2Room == 3)
+            {
+                g2Principal = true;
+                G2Open("txt_principal");
+                return;
+            }
+            if (c == 'Q' && g2Room == 4)
+            {
+                g2Quantum = true;
+                G2Open("txt_quantum");
+                return;
+            }
+            if (c == 'S' && g2Room == 0)
+            {
+                G2SayOne(G2T("student_line"));
+                return;
+            }
+            if (c == 'E')
+            {
+                G2EnterDoor();
+                return;
+            }
+        }
+        G2SayOne(G2T("nothing"));
+    }
+
+    private static void G2Hit()
+    {
+        g2Hp--;
+        NeonAudio.Whoosh();
+        if (g2Hp <= 0)
+        {
+            g2Hp = 0;
+            g2Lose = true;
+            return;
+        }
+        g2Px = 4;
+        g2Py = 11;
+        G2SayOne(G2T("hit"));
+    }
+
+    private static void G2Move(int dx, int dy)
+    {
+        int nx = g2Px + dx;
+        int ny = g2Py + dy;
+        char c = G2At(nx, ny);
+        if (c == '#' || c == '=' || c == 'T' || c == 'C' || c == 'L' || c == 'P' || c == 'Q' || c == 'S' || c == 'E') return;
+        g2Px = nx;
+        g2Py = ny;
+        g2Steps++;
+        if (c >= '1' && c <= '4')
+        {
+            int idx = c - '1';
+            if (!g2Taken[idx])
+            {
+                g2Taken[idx] = true;
+                NeonAudio.Beep();
+                G2Open("txt_frag" + G2FragCount());
+            }
+        }
+    }
+
+    private static void G2PatrolStep(double dt)
+    {
+        if (g2Room != 5 || g2DlgOpen || g2Win || g2Lose) return;
+        g2Patrol += g2PatrolDir * dt * 7.0;
+        if (g2Patrol > 45.0) { g2Patrol = 45.0; g2PatrolDir = -1.0; }
+        if (g2Patrol < 6.0) { g2Patrol = 6.0; g2PatrolDir = 1.0; }
+        if (g2Py == 6 && g2Px == (int)g2Patrol) G2Hit();
+    }
+
+    private static void G2Update(int key)
+    {
+        if (g2Win || g2Lose)
+        {
+            if (key == 7) G2Start(0);
+            return;
+        }
+        if (g2DlgOpen)
+        {
+            if (key == 7) G2NextLine();
+            return;
+        }
+        if (key == 2) G2Move(0, -1);
+        else if (key == 3) G2Move(0, 1);
+        else if (key == 4) G2Move(-1, 0);
+        else if (key == 5) G2Move(1, 0);
+        else if (key == 6) G2Interact();
+    }
+
+    private static int G2ReadKeys()
+    {
+        int r = 0;
+        try
+        {
+            int n = 0;
+            while (Console.KeyAvailable && n < 6)
+            {
+                ConsoleKeyInfo k = Console.ReadKey(true);
+                n++;
+                if (k.Key == ConsoleKey.Escape) return 1;
+                if (r == 0)
+                {
+                    if (k.Key == ConsoleKey.UpArrow || k.Key == ConsoleKey.W) r = 2;
+                    else if (k.Key == ConsoleKey.DownArrow || k.Key == ConsoleKey.S) r = 3;
+                    else if (k.Key == ConsoleKey.LeftArrow || k.Key == ConsoleKey.A) r = 4;
+                    else if (k.Key == ConsoleKey.RightArrow || k.Key == ConsoleKey.D) r = 5;
+                    else if (k.Key == ConsoleKey.E) r = 6;
+                    else if (k.Key == ConsoleKey.Spacebar || k.Key == ConsoleKey.Enter) r = 7;
+                }
+            }
+        }
+        catch { }
+        return r;
+    }
+
+    private static int G2AutoKey()
+    {
+        g2AutoTick++;
+        if (g2DlgOpen) return (g2AutoTick % 3 == 0) ? 7 : 0;
+        if (g2Win || g2Lose) return 0;
+        if (g2AutoTick % 21 == 0) return 6;
+        return 2 + g2Rnd.Next(4);
+    }
+
+    private static void G2PutRight(int xRight, int y, string s, int color)
+    {
+        int w = Cells(s);
+        int x = xRight - w + 1;
+        if (x < 0) x = 0;
+        PutText(x, y, s, color);
+    }
+
+    private static void G2Card(bool win)
+    {
+        int cw = 42;
+        int chh = 7;
+        if (cw > W - 4) cw = W - 4;
+        int x0 = (W - cw) / 2;
+        int y0 = (H - chh) / 2;
+        if (x0 < 1) x0 = 1;
+        if (y0 < 2) y0 = 2;
+        for (int y = y0; y < y0 + chh; y++)
+            for (int x = x0; x < x0 + cw; x++) PutBg(x, y, ' ', DEF, 16);
+        for (int x = x0; x < x0 + cw; x++)
+        {
+            PutBg(x, y0, '-', 28, 16);
+            PutBg(x, y0 + chh - 1, '-', 28, 16);
+        }
+        for (int y = y0; y < y0 + chh; y++)
+        {
+            PutBg(x0, y, '|', 28, 16);
+            PutBg(x0 + cw - 1, y, '|', 28, 16);
+        }
+        if (win)
+        {
+            PutText(x0 + 3, y0 + 2, G2T("win_title"), 46);
+            PutText(x0 + 3, y0 + 4, G2T("win_hint"), 226);
+        }
+        else
+        {
+            PutText(x0 + 3, y0 + 2, G2T("lose_title"), 196);
+            PutText(x0 + 3, y0 + 4, G2T("lose_hint"), 226);
+        }
+    }
+
+    private static void G2DrawBox(int y0, int rows)
+    {
+        for (int y = y0; y < y0 + rows; y++)
+            for (int x = 0; x < W; x++) PutBg(x, y, ' ', DEF, 16);
+        for (int x = 0; x < W; x++)
+        {
+            PutBg(x, y0, '-', 28, 16);
+            PutBg(x, y0 + rows - 1, '-', 28, 16);
+        }
+    }
+
+    private static void G2Draw()
+    {
+        ClearFrame();
+        FillRow(0, 17);
+        PutText(1, 0, G2T("title2d"), 51);
+        G2PutRight(W - 2, 0, g2Room <= 3 ? G2T("act1") : G2T("act2"), 226);
+
+        FillRow(1, 16);
+        PutText(1, 1, G2T("obj_prefix") + g2Obj, 240);
+        string hp = "HP ";
+        for (int i = 0; i < 3; i++) hp += i < g2Hp ? "* " : ". ";
+        G2PutRight(W - 2, 1, hp, g2Hp <= 1 ? 196 : 46);
+        G2PutRight(W - 14, 1, "STEP " + g2Steps, 244);
+
+        int ox = (W - M2W) / 2;
+        if (ox < 0) ox = 0;
+        int oy = 3;
+        for (int y = 0; y < M2H; y++)
+        {
+            for (int x = 0; x < M2W; x++)
+            {
+                char c = g2Map[y * M2W + x];
+                int col;
+                if (c == '#') col = 240;
+                else if (c == '=') col = 238;
+                else if (c == '.') col = 236;
+                else if (c == 'T') col = 46;
+                else if (c == 'C') col = 196;
+                else if (c == 'L' || c == 'P') col = 208;
+                else if (c == 'S') col = 244;
+                else if (c == 'Q') col = 51;
+                else if (c == 'E') col = 45;
+                else if (c >= '1' && c <= '4') col = 226;
+                else col = 250;
+                Put(ox + x, oy + y, c, col);
+            }
+        }
+        Put(ox + g2Px, oy + g2Py, '@', 51);
+        if (g2Room == 5) Put(ox + (int)g2Patrol, oy + 6, 'L', 196);
+
+        int dy0 = H - 8;
+        if (dy0 < oy + M2H) dy0 = oy + M2H;
+        if (dy0 > H - 5) dy0 = H - 5;
+        G2DrawBox(dy0, 4);
+        if (g2DlgOpen && g2Dlg != null)
+        {
+            PutBg(0, dy0, '+', 46, 16);
+            PutBg(W - 1, dy0, '+', 46, 16);
+            PutBg(0, dy0 + 3, '+', 46, 16);
+            PutBg(W - 1, dy0 + 3, '+', 46, 16);
+            string line = g2Dlg[g2DlgI];
+            PutText(2, dy0 + 1, line, 250);
+            if (g2DlgI + 1 < g2Dlg.Length) PutText(2, dy0 + 2, g2Dlg[g2DlgI + 1], 244);
+            else PutText(2, dy0 + 2, G2T("dlg_end"), 240);
+        }
+        else
+        {
+            PutText(2, dy0 + 1, G2T("hint_move"), 244);
+            PutText(2, dy0 + 2, G2T("hint_talk"), 240);
+        }
+
+        FillRow(H - 1, 17);
+        PutText(1, H - 1, G2T("hint_keys"), 45);
+
+        if (g2Win) G2Card(true);
+        if (g2Lose) G2Card(false);
+    }
+
+    private static void G2Start(int startRoom)
+    {
+        g2Hp = 3;
+        g2Steps = 0;
+        g2Taskkill = false;
+        g2Camera = false;
+        g2Teacher = false;
+        g2Principal = false;
+        g2Quantum = false;
+        g2Win = false;
+        g2Lose = false;
+        g2EndPending = false;
+        g2DlgOpen = false;
+        g2Dlg = null;
+        for (int i = 0; i < 4; i++) g2Taken[i] = false;
+        g2Patrol = 26.0;
+        g2PatrolDir = 1.0;
+        G2Load(startRoom);
+    }
+
+    public static void RunGame2(string[] raw, bool noAudio, double autoSeconds, bool headless, string snapPath, int startRoom)
+    {
+        G2Parse(raw);
+        try { timeBeginPeriod(1); } catch { }
+        try { Console.Title = "NEON TERMINAL // 2D adventure"; } catch { }
+        try { Console.CursorVisible = false; } catch { }
+        if (headless)
+        {
+            vt = true;
+            forced = true;
+        }
+        EnableVt();
+        if (!vt && !forced)
+        {
+            Console.WriteLine("[x] No ANSI/VT support in this console.");
+            return;
+        }
+        vt = true;
+        W = 0;
+        H = 0;
+        UpdateSize(true);
+        Console.Out.Write(ESC + "[?25l" + ESC + "[?7l" + ESC + "[2J" + ESC + "[H");
+        pDirty = true;
+        Console.Out.Flush();
+        if (!noAudio && !headless) NeonAudio.Start(null, null, null, 60.0);
+        G2Start(startRoom);
+        double target = 1.0 / 30.0;
+        double last = Now();
+        double start = last;
+        int frames = 0;
+        while (true)
+        {
+            double now = Now();
+            double dt = now - last;
+            last = now;
+            if (dt < 0.0) dt = 0.0;
+            if (dt > 0.2) dt = 0.2;
+            UpdateSize(false);
+            int key = headless ? G2AutoKey() : G2ReadKeys();
+            if (key == 1) break;
+            G2Update(key);
+            G2PatrolStep(dt);
+            G2Draw();
+            BuildFrame();
+            WriteOut();
+            frames++;
+            if (autoSeconds != 0.0 && now - start >= (autoSeconds < 0.0 ? -autoSeconds : autoSeconds)) break;
+            double spent = Now() - now;
+            if (spent < target)
+            {
+                int ms = (int)((target - spent) * 1000.0);
+                if (ms > 0) Thread.Sleep(ms);
+            }
+        }
+        if (snapPath != null && snapPath.Length > 0)
+        {
+            try
+            {
+                ComposeFrame();
+                BlitToBitmap();
+                vBmp.Save(snapPath, System.Drawing.Imaging.ImageFormat.Png);
+                Console.Error.WriteLine("[game2d] snap " + snapPath);
+            }
+            catch (Exception ex) { Console.Error.WriteLine("[game2d] snap failed: " + ex.Message); }
+        }
+        if (headless)
+        {
+            Console.Error.WriteLine("[game2d] frames=" + frames + " room=" + g2Room + " pos=" + g2Px + "," + g2Py +
+                " hp=" + g2Hp + " steps=" + g2Steps + " frag=" + G2FragCount() +
+                " taskkill=" + (g2Taskkill ? 1 : 0) + " cam=" + (g2Camera ? 1 : 0) + " dlg=" + (g2DlgOpen ? 1 : 0) +
+                " win=" + (g2Win ? 1 : 0) + " lose=" + (g2Lose ? 1 : 0));
+        }
+        NeonAudio.Stop();
+        Console.Out.Write(ESC + "[0m" + ESC + "[?7h" + ESC + "[?25h" + ESC + "[2J" + ESC + "[H");
+        try { Console.CursorVisible = true; } catch { }
+        try { timeEndPeriod(1); } catch { }
+        Console.Out.Flush();
+    }
+
