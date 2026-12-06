@@ -276,8 +276,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File neon-show.ps1 -Test -Frames 
 | `screenshot-2d.png` / `screenshot-2d-win.png` | 2D 游戏截图（对话中、通关卡） |
 | `archive/space-edition.ps1` | 旧版《最后的信号》12 幕太空科幻版，留作备份，可单独运行 |
 | `screenshot-2-5.png` | 第 2.5 部截图 |
-| `neon-terminal-show-trilogy.mp4` | 三部连播 3 合 1 成片（18 分 41 秒，98.6MB） |
-| `neon-terminal-show-2-5.mp4` | 第 2.5 部成片（约 5 分 10 秒，29.6MB） |
+| `neon-terminal-show-trilogy.mp4` | 三部连播 3 合 1 成片（18 分 41 秒，98.6MB）(大于25MB无法上传,所以没有) |
+| `neon-terminal-show-2-5.mp4` | 第 2.5 部成片（约 5 分 10 秒，29.6MB）(大于25MB无法上传,所以没有) |
 | `run3.cmd` / `export-video3.cmd` | 第 2.5 部启动器 / 重渲视频 |
 | `story-inter.txt` | 三部连播的幕间标题卡剧本 |
 | `story3.txt` | 第 2.5 部剧本（UTF-8，9 章 137 行 310.5 秒） |
